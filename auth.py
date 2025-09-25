@@ -9,6 +9,7 @@ def hash_password(password):
 def create_user(username, email, password, role='user'):
     """Create a new user"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return False
     
@@ -31,12 +32,15 @@ def create_user(username, email, password, role='user'):
         print(f"Error creating user: {e}")
         return False
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def authenticate_user(username, password):
     """Authenticate user and return user data"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return None
     
@@ -65,12 +69,15 @@ def authenticate_user(username, password):
         print(f"Authentication error: {e}")
         return None
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def get_user_role(user_id):
     """Get user role by ID"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return None
     
@@ -84,5 +91,7 @@ def get_user_role(user_id):
         print(f"Error getting user role: {e}")
         return None
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()

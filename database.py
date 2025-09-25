@@ -21,6 +21,7 @@ def get_db_connection():
 def init_database():
     """Initialize database tables"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return False
     
@@ -73,12 +74,15 @@ def init_database():
         print(f"Database initialization error: {e}")
         return False
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def store_image(user_id, filename, image_data, image_type, file_size):
     """Store medical image in database"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return None
     
@@ -90,7 +94,10 @@ def store_image(user_id, filename, image_data, image_type, file_size):
             RETURNING id
         """, (user_id, filename, image_data, image_type, file_size))
         
-        image_id = cursor.fetchone()[0]
+        result = cursor.fetchone()
+        if not result:
+            return None
+        image_id = result[0]
         conn.commit()
         return image_id
         
@@ -98,12 +105,15 @@ def store_image(user_id, filename, image_data, image_type, file_size):
         print(f"Error storing image: {e}")
         return None
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def store_analysis_result(image_id, user_id, prediction, confidence_score, detailed_results, processing_time):
     """Store analysis result in database"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return None
     
@@ -115,7 +125,10 @@ def store_analysis_result(image_id, user_id, prediction, confidence_score, detai
             RETURNING id
         """, (image_id, user_id, prediction, confidence_score, json.dumps(detailed_results), processing_time))
         
-        result_id = cursor.fetchone()[0]
+        result = cursor.fetchone()
+        if not result:
+            return None
+        result_id = result[0]
         conn.commit()
         return result_id
         
@@ -123,12 +136,15 @@ def store_analysis_result(image_id, user_id, prediction, confidence_score, detai
         print(f"Error storing analysis result: {e}")
         return None
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def get_user_images(user_id):
     """Get all images for a specific user"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return []
     
@@ -150,12 +166,15 @@ def get_user_images(user_id):
         print(f"Error getting user images: {e}")
         return []
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def get_all_users():
     """Get all users (admin function)"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return []
     
@@ -174,12 +193,15 @@ def get_all_users():
         print(f"Error getting users: {e}")
         return []
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def get_all_images():
     """Get all images across all users (admin function)"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return []
     
@@ -201,12 +223,15 @@ def get_all_images():
         print(f"Error getting all images: {e}")
         return []
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def get_image_data(image_id):
     """Get image data by ID"""
     conn = get_db_connection()
+    cursor = None
     if not conn:
         return None
     
@@ -225,5 +250,7 @@ def get_image_data(image_id):
         print(f"Error getting image data: {e}")
         return None
     finally:
-        cursor.close()
-        conn.close()
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
