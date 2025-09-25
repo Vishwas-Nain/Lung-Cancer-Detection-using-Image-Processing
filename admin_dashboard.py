@@ -69,10 +69,12 @@ def show_overview_dashboard():
     
     if images:
         # Convert to DataFrame for easier manipulation
-        df_images = pd.DataFrame(images, columns=[
-            'id', 'username', 'filename', 'upload_date', 'image_type',
-            'prediction', 'confidence_score', 'analysis_date'
-        ])
+        df_images = pd.DataFrame(images)
+        if not df_images.empty:
+            df_images.columns = [
+                'id', 'username', 'filename', 'upload_date', 'image_type',
+                'prediction', 'confidence_score', 'analysis_date'
+            ]
         
         # Show recent uploads
         recent_uploads = df_images.head(10)
@@ -88,7 +90,9 @@ def show_user_management():
     
     if users:
         # Convert to DataFrame
-        df_users = pd.DataFrame(users, columns=['ID', 'Username', 'Email', 'Role', 'Created At'])
+        df_users = pd.DataFrame(users)
+        if not df_users.empty:
+            df_users.columns = ['ID', 'Username', 'Email', 'Role', 'Created At']
         
         # User statistics
         col1, col2 = st.columns(2)
@@ -102,7 +106,7 @@ def show_user_management():
             st.write("**User Registration Timeline**")
             df_users['Created At'] = pd.to_datetime(df_users['Created At'])
             df_users['Date'] = df_users['Created At'].dt.date
-            registrations = df_users.groupby('Date').size().reset_index(name='Count')
+            registrations = df_users.groupby('Date').size().reset_index().rename(columns={0: 'Count'})
             fig_line = px.line(registrations, x='Date', y='Count', title="Daily Registrations")
             st.plotly_chart(fig_line, use_container_width=True)
         
@@ -130,10 +134,12 @@ def show_image_analysis():
     
     if images:
         # Convert to DataFrame
-        df_images = pd.DataFrame(images, columns=[
-            'ID', 'Username', 'Filename', 'Upload Date', 'Image Type',
-            'Prediction', 'Confidence Score', 'Analysis Date'
-        ])
+        df_images = pd.DataFrame(images)
+        if not df_images.empty:
+            df_images.columns = [
+                'ID', 'Username', 'Filename', 'Upload Date', 'Image Type',
+                'Prediction', 'Confidence Score', 'Analysis Date'
+            ]
         
         # Analysis statistics
         col1, col2 = st.columns(2)
@@ -180,7 +186,7 @@ def show_image_analysis():
         
         # Image viewer
         st.write("**Image Viewer**")
-        if not filtered_df.empty:
+        if len(filtered_df) > 0:
             selected_image_id = st.selectbox("Select Image to View", filtered_df['ID'].tolist())
             
             if st.button("Load Image"):
@@ -194,13 +200,18 @@ def show_image_analysis():
                         st.image(image, caption=f"Image: {filename}", use_column_width=True)
                         
                         # Show image details
-                        selected_row = filtered_df[filtered_df['ID'] == selected_image_id].iloc[0]
-                        st.write("**Image Details:**")
-                        st.write(f"- **User:** {selected_row['Username']}")
-                        st.write(f"- **Filename:** {selected_row['Filename']}")
-                        st.write(f"- **Upload Date:** {selected_row['Upload Date']}")
-                        st.write(f"- **Prediction:** {selected_row['Prediction']}")
-                        st.write(f"- **Confidence:** {selected_row['Confidence Score']:.2%}" if pd.notna(selected_row['Confidence Score']) else "- **Confidence:** N/A")
+                        mask = filtered_df['ID'] == selected_image_id
+                        matching_rows = filtered_df[mask]
+                        if len(matching_rows) > 0:
+                            selected_row = matching_rows.iloc[0]
+                            st.write("**Image Details:**")
+                            st.write(f"- **User:** {selected_row['Username']}")
+                            st.write(f"- **Filename:** {selected_row['Filename']}")
+                            st.write(f"- **Upload Date:** {selected_row['Upload Date']}")
+                            st.write(f"- **Prediction:** {selected_row['Prediction']}")
+                            st.write(f"- **Confidence:** {selected_row['Confidence Score']:.2%}" if pd.notna(selected_row['Confidence Score']) else "- **Confidence:** N/A")
+                        else:
+                            st.error("Selected image not found in filtered results")
                         
                     except Exception as e:
                         st.error(f"Error loading image: {e}")
@@ -221,24 +232,26 @@ def show_system_statistics():
         return
     
     # Convert to DataFrame
-    df_images = pd.DataFrame(images, columns=[
-        'ID', 'Username', 'Filename', 'Upload Date', 'Image Type',
-        'Prediction', 'Confidence Score', 'Analysis Date'
-    ])
+    df_images = pd.DataFrame(images)
+    if not df_images.empty:
+        df_images.columns = [
+            'ID', 'Username', 'Filename', 'Upload Date', 'Image Type',
+            'Prediction', 'Confidence Score', 'Analysis Date'
+        ]
     
     # Time-based analysis
     st.write("**Upload Activity Over Time**")
     df_images['Upload Date'] = pd.to_datetime(df_images['Upload Date'])
     df_images['Date'] = df_images['Upload Date'].dt.date
     
-    daily_uploads = df_images.groupby('Date').size().reset_index(name='Uploads')
+    daily_uploads = df_images.groupby('Date').size().reset_index().rename(columns={0: 'Uploads'})
     fig_timeline = px.line(daily_uploads, x='Date', y='Uploads', title="Daily Upload Activity")
     st.plotly_chart(fig_timeline, use_container_width=True)
     
     # User activity analysis
     st.write("**User Activity Analysis**")
-    user_activity = df_images.groupby('Username').size().reset_index(name='Images Uploaded')
-    user_activity = user_activity.sort_values('Images Uploaded', ascending=False)
+    user_activity = df_images.groupby('Username').size().reset_index().rename(columns={0: 'Images Uploaded'})
+    user_activity = user_activity.sort_values(by='Images Uploaded', ascending=False)
     
     col1, col2 = st.columns(2)
     with col1:

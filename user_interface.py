@@ -52,14 +52,21 @@ def show_image_upload_interface():
             col1, col2 = st.columns([2, 1])
             
             with col1:
-                st.image(image_array, caption=f"Uploaded: {file_info['filename']}", use_column_width=True)
+                filename = file_info.get('filename', 'Unknown') if file_info else 'Unknown'
+                st.image(image_array, caption=f"Uploaded: {filename}", use_column_width=True)
             
             with col2:
                 st.write("**Image Information:**")
-                st.write(f"- **Filename:** {file_info['filename']}")
-                st.write(f"- **Dimensions:** {file_info['dimensions'][0]} x {file_info['dimensions'][1]}")
-                st.write(f"- **File Size:** {file_info['size'] / 1024:.1f} KB")
-                st.write(f"- **Format:** {file_info['format']}")
+                if file_info:
+                    st.write(f"- **Filename:** {file_info.get('filename', 'Unknown')}")
+                    if file_info.get('dimensions'):
+                        st.write(f"- **Dimensions:** {file_info['dimensions'][0]} x {file_info['dimensions'][1]}")
+                    else:
+                        st.write(f"- **Dimensions:** Unknown")
+                    st.write(f"- **File Size:** {file_info.get('size', 0) / 1024:.1f} KB")
+                    st.write(f"- **Format:** {file_info.get('format', 'Unknown')}")
+                else:
+                    st.write("- **File information not available**")
             
             # Validate image
             validation_result = validate_medical_image(image_array, file_info)
@@ -294,10 +301,12 @@ def show_user_results():
     
     if user_images:
         # Convert to DataFrame for easier handling
-        df = pd.DataFrame(user_images, columns=[
-            'Image ID', 'Filename', 'Upload Date', 'Image Type', 'File Size',
-            'Prediction', 'Confidence Score', 'Analysis Date'
-        ])
+        df = pd.DataFrame(user_images)
+        if not df.empty:
+            df.columns = [
+                'Image ID', 'Filename', 'Upload Date', 'Image Type', 'File Size',
+                'Prediction', 'Confidence Score', 'Analysis Date'
+            ]
         
         # Summary statistics
         col1, col2, col3, col4 = st.columns(4)
@@ -311,29 +320,29 @@ def show_user_results():
         
         with col3:
             if analyzed_count > 0:
-                cancer_detected = len(df[df['Prediction'].str.contains('Cancer', na=False)])
+                cancer_detected = len(df[df['Prediction'].notna() & df['Prediction'].str.contains('Cancer', na=False)])
                 st.metric("Cancer Detected", cancer_detected)
             else:
                 st.metric("Cancer Detected", 0)
         
         with col4:
-            avg_confidence = df['Confidence Score'].mean() if df['Confidence Score'].notna().any() else 0
+            avg_confidence = df['Confidence Score'].mean() if not df.empty and len(df[df['Confidence Score'].notna()]) > 0 else 0
             st.metric("Avg Confidence", f"{avg_confidence:.1%}")
         
         # Results timeline
-        if not df.empty and df['Upload Date'].notna().any():
+        if not df.empty and 'Upload Date' in df.columns and len(df[df['Upload Date'].notna()]) > 0:
             st.subheader("📈 Upload Timeline")
             
             # Prepare data for timeline
             df['Upload Date'] = pd.to_datetime(df['Upload Date'])
-            timeline_data = df.groupby(df['Upload Date'].dt.date).size().reset_index(name='Count')
+            timeline_data = df.groupby(df['Upload Date'].dt.date).size().reset_index().rename(columns={0: 'Count'})
             
             fig_timeline = px.line(timeline_data, x='Upload Date', y='Count', 
                                  title="Image Uploads Over Time")
             st.plotly_chart(fig_timeline, use_container_width=True)
         
         # Prediction distribution
-        if df['Prediction'].notna().any():
+        if not df.empty and len(df[df['Prediction'].notna()]) > 0:
             st.subheader("📊 Analysis Results Distribution")
             
             prediction_counts = df['Prediction'].value_counts()
@@ -358,12 +367,12 @@ def show_user_results():
             display_df = df[['Filename', 'Upload Date', 'Prediction', 'Confidence Score']]
         
         # Sort
-        if sort_by == "Upload Date":
-            display_df = display_df.sort_values('Upload Date', ascending=False)
-        elif sort_by == "Confidence Score":
-            display_df = display_df.sort_values('Confidence Score', ascending=False, na_position='last')
-        elif sort_by == "Prediction":
-            display_df = display_df.sort_values('Prediction', na_position='last')
+        if sort_by == "Upload Date" and len(display_df) > 0:
+            display_df = display_df.sort_values(by='Upload Date', ascending=False)
+        elif sort_by == "Confidence Score" and len(display_df) > 0:
+            display_df = display_df.sort_values(by='Confidence Score', ascending=False)
+        elif sort_by == "Prediction" and len(display_df) > 0:
+            display_df = display_df.sort_values(by='Prediction', ascending=True)
         
         st.dataframe(display_df, use_container_width=True)
         
