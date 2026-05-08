@@ -1,4 +1,10 @@
-import cv2
+try:
+    import cv2
+    CV2_AVAILABLE = True
+except ImportError:
+    CV2_AVAILABLE = False
+    print("Warning: OpenCV not available. Some image processing features will be limited.")
+
 import numpy as np
 from PIL import Image
 import io
@@ -37,6 +43,10 @@ def process_uploaded_image(uploaded_file):
 def preprocess_medical_image(image):
     """Preprocess medical image for analysis"""
     try:
+        if not CV2_AVAILABLE:
+            print("OpenCV not available - skipping advanced preprocessing")
+            return image
+            
         # Convert to grayscale
         if len(image.shape) == 3:
             gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
@@ -61,6 +71,10 @@ def preprocess_medical_image(image):
 def enhance_image_for_display(image):
     """Enhance image for better visualization"""
     try:
+        if not CV2_AVAILABLE:
+            print("OpenCV not available - skipping image enhancement")
+            return image
+            
         # Apply CLAHE (Contrast Limited Adaptive Histogram Equalization)
         if len(image.shape) == 3:
             # For color images, apply CLAHE to the L channel in LAB color space
@@ -82,6 +96,10 @@ def enhance_image_for_display(image):
 def create_annotated_image(image, analysis_result):
     """Create annotated image with analysis results"""
     try:
+        if not CV2_AVAILABLE:
+            print("OpenCV not available - skipping image annotation")
+            return image
+            
         # Create a copy of the original image
         annotated = image.copy()
         
@@ -148,7 +166,10 @@ def validate_medical_image(image_array, file_info):
             validations['warnings'].append("Large file size - processing may be slow")
         
         # Check if image appears to be medical (basic heuristics)
-        gray = cv2.cvtColor(image_array, cv2.COLOR_RGB2GRAY) if len(image_array.shape) == 3 else image_array
+        if CV2_AVAILABLE:
+            gray = cv2.cvtColor(image_array, cv2.COLOR_RGB2GRAY) if len(image_array.shape) == 3 else image_array
+        else:
+            gray = np.mean(image_array, axis=2) if len(image_array.shape) == 3 else image_array
         
         # Check contrast
         contrast = np.std(gray)
@@ -206,10 +227,15 @@ def resize_image_for_analysis(image, max_size=512):
             new_width = int(width * scale)
             new_height = int(height * scale)
             
-            if len(image.shape) == 3:
-                resized = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
+            if CV2_AVAILABLE:
+                if len(image.shape) == 3:
+                    resized = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
+                else:
+                    resized = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
             else:
-                resized = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
+                # Use PIL for resizing when OpenCV is not available
+                pil_image = Image.fromarray(image)
+                resized = np.array(pil_image.resize((new_width, new_height), Image.Resampling.LANCZOS))
             
             return resized
         

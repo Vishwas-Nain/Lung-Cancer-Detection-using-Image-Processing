@@ -1,6 +1,10 @@
 import streamlit as st
 import numpy as np
-import cv2
+try:
+    import cv2
+    CV2_AVAILABLE = True
+except ImportError:
+    CV2_AVAILABLE = False
 from PIL import Image
 import io
 import plotly.graph_objects as go
@@ -95,24 +99,33 @@ def show_image_upload_interface():
 
 def analyze_and_display_results(image_array, image_data, file_info):
     """Analyze image and display results"""
-    # Store the original image first
-    image_id = store_image(
-        st.session_state.user_id,
-        file_info['filename'],
-        image_data,
-        file_info.get('format', 'Unknown'),
-        file_info['size']
-    )
-    
-    if not image_id:
-        st.error("Failed to store image. Please try again.")
-        return
-    
-    # Show progress
-    progress_bar = st.progress(0)
-    status_text = st.empty()
+    # Initialize variables to avoid UnboundLocalError
+    progress_bar = None
+    status_text = None
     
     try:
+        # Ensure image_data is in the correct format for storage
+        if hasattr(image_data, 'seek'):
+            image_data.seek(0)  # Reset file pointer to the beginning
+            image_data = image_data.read()  # Read the file content as bytes
+        
+        # Store the original image
+        image_id = store_image(
+            st.session_state.user_id,
+            file_info['filename'],
+            image_data,
+            file_info.get('format', 'Unknown'),
+            file_info['size']
+        )
+        
+        if not image_id:
+            st.error("Failed to store image. Please try again.")
+            return
+            
+        # Show progress
+        progress_bar = st.progress(0)
+        status_text = st.empty()
+        
         # Preprocess image
         status_text.text("Preprocessing image...")
         progress_bar.progress(25)
@@ -156,9 +169,11 @@ def analyze_and_display_results(image_array, image_data, file_info):
     except Exception as e:
         st.error(f"Analysis failed: {str(e)}")
     finally:
-        # Clear progress indicators
-        progress_bar.empty()
-        status_text.empty()
+        # Safely clear progress indicators if they were created
+        if progress_bar is not None:
+            progress_bar.empty()
+        if status_text is not None:
+            status_text.empty()
 
 def display_analysis_results(image_array, analysis_result):
     """Display comprehensive analysis results"""
@@ -302,11 +317,30 @@ def show_user_results():
     if user_images:
         # Convert to DataFrame for easier handling
         df = pd.DataFrame(user_images)
-        if not df.empty:
-            df.columns = [
-                'Image ID', 'Filename', 'Upload Date', 'Image Type', 'File Size',
-                'Prediction', 'Confidence Score', 'Analysis Date'
-            ]
+        
+        # Convert ObjectId to string for display
+        if '_id' in df.columns:
+            df['_id'] = df['_id'].astype(str)
+            
+        # Ensure all expected columns exist
+        expected_columns = {
+            '_id': 'Image ID',
+            'filename': 'Filename',
+            'upload_date': 'Upload Date',
+            'image_type': 'Image Type',
+            'file_size': 'File Size',
+            'prediction': 'Prediction',
+            'confidence_score': 'Confidence Score',
+            'analysis_date': 'Analysis Date'
+        }
+        
+        # Add missing columns with None values
+        for col in expected_columns.keys():
+            if col not in df.columns:
+                df[col] = None
+        
+        # Rename columns for display
+        df = df.rename(columns=expected_columns)
         
         # Summary statistics
         col1, col2, col3, col4 = st.columns(4)
@@ -320,17 +354,21 @@ def show_user_results():
         
         with col3:
             if analyzed_count > 0:
-                cancer_detected = len(df[df['Prediction'].notna() & df['Prediction'].str.contains('Cancer', na=False)])
+                cancer_detected = len(df[df['Prediction'].notna() & 
+                                      df['Prediction'].astype(str).str.contains('Cancer', case=False, na=False)])
                 st.metric("Cancer Detected", cancer_detected)
             else:
                 st.metric("Cancer Detected", 0)
         
         with col4:
-            avg_confidence = df['Confidence Score'].mean() if not df.empty and len(df[df['Confidence Score'].notna()]) > 0 else 0
-            st.metric("Avg Confidence", f"{avg_confidence:.1%}")
+            if not df.empty and 'Confidence Score' in df.columns and df['Confidence Score'].notna().any():
+                avg_confidence = df['Confidence Score'].mean()
+                st.metric("Avg Confidence", f"{avg_confidence:.1%}")
+            else:
+                st.metric("Avg Confidence", "N/A")
         
         # Results timeline
-        if not df.empty and 'Upload Date' in df.columns and len(df[df['Upload Date'].notna()]) > 0:
+        if not df.empty and 'Upload Date' in df.columns and df['Upload Date'].notna().any():
             st.subheader("📈 Upload Timeline")
             
             # Prepare data for timeline

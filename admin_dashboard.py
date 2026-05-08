@@ -41,8 +41,8 @@ def show_overview_dashboard():
     
     # Filter for recent activity (last 30 days)
     recent_date = datetime.now() - timedelta(days=30)
-    recent_users = [u for u in users if u[4] and u[4] > recent_date]  # created_at
-    recent_images = [i for i in images if i[3] and i[3] > recent_date]  # upload_date
+    recent_users = [u for u in users if u.get('created_at') and u['created_at'] > recent_date]
+    recent_images = [i for i in images if i.get('upload_date') and i['upload_date'] > recent_date]
     
     # Display metrics
     col1, col2, col3, col4 = st.columns(4)
